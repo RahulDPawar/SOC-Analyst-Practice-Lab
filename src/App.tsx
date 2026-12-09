@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertQueueView } from './components/AlertQueueView';
 import { CareerTrackView } from './components/CareerTrackView';
+import { ConceptLabView } from './components/ConceptLabView';
 import { PlaybooksView } from './components/PlaybooksView';
 import { AppView, TopBar } from './components/TopBar';
 import { InvestigationWorkbench } from './components/workbench/InvestigationWorkbench';
@@ -106,6 +107,7 @@ export default function App() {
             progress={progress}
             onSelectScenario={handleSelectScenario}
             onOpenCareer={() => setActiveView('career')}
+            onOpenConceptLab={() => setActiveView('concept')}
           />
         )}
 
@@ -117,6 +119,10 @@ export default function App() {
             onCompleteScenario={handleCompleteScenario}
             onBackToQueue={() => setActiveView('queue')}
           />
+        )}
+
+        {activeView === 'concept' && (
+          <ConceptLabView onLaunchLab={handleSelectScenario} />
         )}
 
         {activeView === 'playbooks' && (

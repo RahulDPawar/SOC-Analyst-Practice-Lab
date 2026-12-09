@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type AppView = 'queue' | 'workbench' | 'playbooks' | 'career';
+export type AppView = 'queue' | 'workbench' | 'concept' | 'playbooks' | 'career';
 
 interface TopBarProps {
   activeView: AppView;
@@ -17,7 +17,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const navItems: { id: AppView; label: string }[] = [
     { id: 'queue', label: 'Hands-On Labs' },
-    { id: 'workbench', label: 'Lab Workbench' },
+    { id: 'workbench', label: 'Workbench' },
+    { id: 'concept', label: 'Concept Lab' },
     { id: 'playbooks', label: 'Playbooks' },
     { id: 'career', label: 'Career Track' },
   ];

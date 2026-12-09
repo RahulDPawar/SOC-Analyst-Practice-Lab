@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Circle,
   Clock,
   FileSearch,
+  Flame,
   HelpCircle,
   Layers,
   ListChecks,
   Monitor,
   Search,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import {
   EndpointProcess,
@@ -18,6 +21,7 @@ import {
   Scenario,
   ScenarioAttemptResult,
 } from '../../types/soc';
+import { AttackChainVisualizer } from './AttackChainVisualizer';
 import { ConfigAuditPanel } from './ConfigAuditPanel';
 import { EndpointComputerPanel } from './EndpointComputerPanel';
 import { SiemLogsPanel } from './SiemLogsPanel';
@@ -55,6 +59,9 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
   const [systemKillWarning, setSystemKillWarning] = useState<string | null>(null);
   const [revealedHints, setRevealedHints] = useState<Set<string>>(() => new Set());
   const [attemptResult, setAttemptResult] = useState<ScenarioAttemptResult | null>(null);
+  const [precisionStreak, setPrecisionStreak] = useState(0);
+  const [replayCount, setReplayCount] = useState(0);
+  const [actionToast, setActionToast] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     setActiveTab('config');
@@ -72,6 +79,9 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
     setSystemKillWarning(null);
     setRevealedHints(new Set());
     setAttemptResult(null);
+    setPrecisionStreak(0);
+    setReplayCount(0);
+    setActionToast(null);
   }, [scenario.id]);
 
   useEffect(() => {
@@ -82,16 +92,34 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
     return () => window.clearInterval(timer);
   }, [attemptResult]);
 
+  const recordHit = (text: string) => {
+    setPrecisionStreak((prev) => prev + 1);
+    setActionToast({ ok: true, text });
+  };
+
+  const recordMiss = (reason: string) => {
+    setPrecisionStreak(0);
+    setActionToast({ ok: false, text: reason });
+  };
+
   const switchTool = (tab: WorkbenchToolTab, prefill?: string) => {
     if (prefill !== undefined) setIntelPrefill(prefill);
     setActiveTab(tab);
   };
 
   const handleFlagIoc = (iocId: string) => {
+    if (!flaggedIocs.has(iocId)) {
+      const iocLabel = scenario.expectedIocs.find((i) => i.id === iocId)?.label;
+      recordHit(iocLabel ? `Evidence logged: ${iocLabel}` : 'Evidence logged to case file.');
+    }
     setFlaggedIocs((prev) => new Set(prev).add(iocId));
   };
 
   const handleApplyConfigFix = (itemId: string, iocId?: string) => {
+    if (!fixedConfigIds.has(itemId)) {
+      const cfg = scenario.configAudits.find((c) => c.id === itemId);
+      recordHit(cfg ? `Control hardened: ${cfg.target}` : 'Configuration control hardened.');
+    }
     setFixedConfigIds((prev) => new Set(prev).add(itemId));
     if (iocId) {
       setFlaggedIocs((prev) => new Set(prev).add(iocId));
@@ -99,6 +127,9 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
   };
 
   const handleLookupIndicator = (indicator: string) => {
+    if (!lookedUpIndicators.has(indicator)) {
+      recordHit(`Threat intel verified for ${indicator}.`);
+    }
     setLookedUpIndicators((prev) => new Set(prev).add(indicator));
     const rec = scenario.threatIntel.find((r) => r.indicator === indicator);
     if (rec?.iocId) {
@@ -107,6 +138,9 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
   };
 
   const handleDecodeProcess = (pid: number) => {
+    if (!decodedPids.has(pid)) {
+      recordHit(`Decoded obfuscated payload for PID ${pid}.`);
+    }
     setDecodedPids((prev) => new Set(prev).add(pid));
     const proc = scenario.endpoint.processes.find((p) => p.pid === pid);
     if (proc?.iocId) {
@@ -117,12 +151,19 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
   const handleKillProcess = (proc: EndpointProcess) => {
     if (proc.risk === 'SystemCritical') {
       setAttemptedSystemKill(true);
-      setSystemKillWarning(
-        `Blocked termination of ${proc.name} (PID ${proc.pid}): killing core system/safety daemons causes immediate service or safety failure.`
-      );
+      const msg = `Blocked termination of ${proc.name} (PID ${proc.pid}): killing core system/safety daemons causes immediate service or safety failure.`;
+      setSystemKillWarning(msg);
+      recordMiss(msg);
       return;
     }
     setSystemKillWarning(null);
+    if (!killedPids.has(proc.pid)) {
+      if (proc.risk === 'Malicious') {
+        recordHit(`Terminated malicious process ${proc.name} (PID ${proc.pid}).`);
+      } else {
+        recordMiss(`Terminated benign process ${proc.name} (PID ${proc.pid}) unnecessarily.`);
+      }
+    }
     setKilledPids((prev) => new Set(prev).add(proc.pid));
     if (proc.iocId) {
       setFlaggedIocs((prev) => new Set(prev).add(proc.iocId!));
@@ -130,9 +171,35 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
   };
 
   const handleRemovePersistence = (id: string, iocId?: string) => {
+    if (!removedPersistenceIds.has(id)) {
+      const item = scenario.endpoint.persistenceItems.find((p) => p.id === id);
+      if (item?.risk === 'Benign') {
+        recordMiss(
+          `Removed legitimate item (${item.type}: ${item.location}). Review persistence risk carefully.`
+        );
+      } else {
+        recordHit(
+          item ? `Eradicated persistence: ${item.type} (${item.location})` : 'Removed persistence artifact.'
+        );
+      }
+    }
     setRemovedPersistenceIds((prev) => new Set(prev).add(id));
     if (iocId) {
       setFlaggedIocs((prev) => new Set(prev).add(iocId));
+    }
+  };
+
+  const handleToggleIsolateHost = () => {
+    const next = !hostIsolated;
+    setHostIsolated(next);
+    if (next) {
+      if (scenario.endpoint.shouldIsolate) {
+        recordHit(`Network-isolated compromised host ${scenario.endpoint.hostname}.`);
+      } else {
+        recordMiss(scenario.endpoint.isolationRationale);
+      }
+    } else if (!scenario.endpoint.shouldIsolate) {
+      recordHit(`Restored ${scenario.endpoint.hostname} online.`);
     }
   };
 
@@ -381,6 +448,9 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
     setSystemKillWarning(null);
     setRevealedHints(new Set());
     setAttemptResult(null);
+    setPrecisionStreak(0);
+    setActionToast(null);
+    setReplayCount((prev) => prev + 1);
   };
 
   const formatDuration = (secs: number) => {
@@ -436,6 +506,19 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-5 shrink-0 tabular-nums">
+          <div className="flex items-center gap-1.5 text-xs text-slate-300">
+            <Flame
+              className={`h-4 w-4 ${precisionStreak > 0 ? 'text-amber-400' : 'text-slate-500'}`}
+            />
+            <span>Precision Streak:</span>
+            <span
+              className={`font-mono font-semibold ${
+                precisionStreak > 0 ? 'text-amber-400' : 'text-slate-400'
+              }`}
+            >
+              {precisionStreak}x
+            </span>
+          </div>
           <div className="flex items-center gap-2 text-xs text-slate-300">
             <Clock className="h-4 w-4 text-slate-400" />
             <span>Elapsed:</span>
@@ -452,6 +535,43 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Live Action Feedback Toast */}
+      {actionToast && (
+        <div
+          className={`rounded-lg border px-4 py-2.5 flex items-center justify-between gap-3 text-xs ${
+            actionToast.ok
+              ? 'border-emerald-500/35 bg-emerald-950/20 text-emerald-200'
+              : 'border-rose-500/35 bg-rose-950/20 text-rose-200'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {actionToast.ok ? (
+              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
+            )}
+            <span>{actionToast.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionToast(null)}
+            aria-label="Dismiss feedback"
+            className="text-slate-400 hover:text-slate-200 shrink-0"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Live Kill-Chain Defense Status */}
+      <AttackChainVisualizer
+        scenario={scenario}
+        fixedConfigIds={fixedConfigIds}
+        hostIsolated={hostIsolated}
+        killedPids={killedPids}
+        removedPersistenceIds={removedPersistenceIds}
+      />
 
       {/* Main Two-Zone Workbench Layout */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
@@ -481,12 +601,14 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
 
           {activeTab === 'config' && (
             <ConfigAuditPanel
+              key={`config-${replayCount}`}
               scenario={scenario}
               fixedConfigIds={fixedConfigIds}
               flaggedIocs={flaggedIocs}
               onApplyFix={handleApplyConfigFix}
               onFlagIoc={handleFlagIoc}
               onJumpToTool={(tool) => switchTool(tool)}
+              onMistake={recordMiss}
             />
           )}
 
@@ -505,7 +627,7 @@ export const InvestigationWorkbench: React.FC<InvestigationWorkbenchProps> = ({
             <EndpointComputerPanel
               scenario={scenario}
               hostIsolated={hostIsolated}
-              onToggleIsolateHost={() => setHostIsolated((prev) => !prev)}
+              onToggleIsolateHost={handleToggleIsolateHost}
               decodedPids={decodedPids}
               onDecodeProcess={handleDecodeProcess}
               killedPids={killedPids}

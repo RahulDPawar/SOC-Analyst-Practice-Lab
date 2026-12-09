@@ -20,6 +20,41 @@ export type SkillDomain =
 
 export type Severity = 'Critical' | 'High' | 'Medium' | 'Low';
 
+export type ConfigChallenge =
+  | {
+      type: 'choice';
+      prompt: string;
+      options: {
+        id: string;
+        label: string;
+        isCorrect: boolean;
+        feedback: string;
+      }[];
+    }
+  | {
+      type: 'slider';
+      prompt: string;
+      unit: string;
+      min: number;
+      max: number;
+      step: number;
+      initialValue: number;
+      safeMin: number;
+      safeMax: number;
+      tooLowFeedback: string;
+      tooHighFeedback: string;
+      safeFeedback: string;
+    }
+  | {
+      type: 'simulator';
+      prompt: string;
+      testPayloadLabel: string;
+      testPayloadValue: string;
+      vulnerableOutput: string;
+      hardenedOutput: string;
+      conceptTakeaway: string;
+    };
+
 export interface ConfigAuditItem {
   id: string;
   category: string;
@@ -29,6 +64,7 @@ export interface ConfigAuditItem {
   isMisconfigured: boolean;
   riskNote: string;
   iocId?: string;
+  challenge?: ConfigChallenge;
 }
 
 export interface ThreatIntelRecord {

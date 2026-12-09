@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Cpu,
+  FlaskConical,
   Search,
   Shield,
   ShieldAlert,
@@ -16,6 +17,7 @@ interface AlertQueueViewProps {
   progress: AnalystProgress;
   onSelectScenario: (scenarioId: string) => void;
   onOpenCareer: () => void;
+  onOpenConceptLab: () => void;
 }
 
 const PILLAR_ORDER: LabPillar[] = [
@@ -29,6 +31,7 @@ export const AlertQueueView: React.FC<AlertQueueViewProps> = ({
   progress,
   onSelectScenario,
   onOpenCareer,
+  onOpenConceptLab,
 }) => {
   const [pillarFilter, setPillarFilter] = useState<'all' | LabPillar | 'completed'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -121,6 +124,14 @@ export const AlertQueueView: React.FC<AlertQueueViewProps> = ({
             >
               <span>Launch Active Lab</span>
               <ArrowRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenConceptLab}
+              className="inline-flex items-center gap-2 rounded-lg border border-sky-500/40 bg-sky-950/30 px-4 py-2.5 text-sm font-medium text-sky-300 hover:bg-sky-950/60 transition-colors whitespace-nowrap shrink-0"
+            >
+              <FlaskConical className="h-4 w-4 shrink-0" />
+              <span>Concept Playground</span>
             </button>
             <button
               type="button"

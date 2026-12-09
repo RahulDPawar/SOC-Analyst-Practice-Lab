@@ -31,6 +31,30 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Unauthenticated Docker socket exposed to the entire internet enables instant remote container execution.',
         iocId: 'ioc-01-sg',
+        challenge: {
+          type: 'choice',
+          prompt: 'Choose the right AWS Security Group rule for sg-prod-k8s to stop the container exploit without breaking DevOps VPN access:',
+          options: [
+            {
+              id: 'opt-sg-1',
+              label: 'Keep TCP/2375 open to 0.0.0.0/0 so CI pipelines never break',
+              isCorrect: false,
+              feedback: 'Insecure: 0.0.0.0/0 lets any external attacker deploy privileged containers immediately.',
+            },
+            {
+              id: 'opt-sg-2',
+              label: 'Deny TCP/2375 externally; restrict TCP/22 SSH strictly to Corporate VPN 10.88.0.0/16',
+              isCorrect: true,
+              feedback: 'Correct! Blocking external Docker API access and scoping SSH to the corporate VPN enforces least-privilege perimeter security.',
+            },
+            {
+              id: 'opt-sg-3',
+              label: 'Allow TCP/2375 from 0.0.0.0/0 but move it to port 2376 without TLS auth',
+              isCorrect: false,
+              feedback: 'Security through obscurity fails—automated scanners sweep all ports within minutes.',
+            },
+          ],
+        },
       },
       {
         id: 'cfg-01-pod',
@@ -268,6 +292,15 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Allows attackers to extract database tables and invoke stacked OS/file commands.',
         iocId: 'ioc-02-sqli',
+        challenge: {
+          type: 'simulator',
+          prompt: 'Test the live SQL injection payload against the current code vs. a parameterized prepared statement:',
+          testPayloadLabel: 'Attacker Query Parameter (?id=)',
+          testPayloadValue: '1 UNION SELECT username, password_hash FROM users--',
+          vulnerableOutput: 'EXECUTED SQL: SELECT * FROM orders WHERE id = 1 UNION SELECT username, password_hash FROM users--\n[LEAKED 4,210 USER PASSWORD HASHES!]',
+          hardenedOutput: 'PREPARED SQL: SELECT * FROM orders WHERE id = $1  [PARAM: "1 UNION SELECT..."]\n[SAFE: Input treated as literal string — 0 rows returned, attack neutralized]',
+          conceptTakeaway: 'Parameterized queries separate SQL code structure from user-supplied data so injected syntax can never alter the query.',
+        },
       },
       {
         id: 'cfg-02-patch',
@@ -506,6 +539,30 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'SMS OTP is vulnerable to SIM swapping and interception; unmanaged devices bypass EDR posture checks.',
         iocId: 'ioc-03-mfa',
+        challenge: {
+          type: 'choice',
+          prompt: 'Configure the Zero Trust Conditional Access rule for Executive & Finance accounts:',
+          options: [
+            {
+              id: 'opt-zt-1',
+              label: 'Allow SMS OTP from personal phones as long as password length >= 12',
+              isCorrect: false,
+              feedback: 'Weak: SMS OTP is vulnerable to SIM swaps and phishing proxies.',
+            },
+            {
+              id: 'opt-zt-2',
+              label: 'Require Phishing-Resistant FIDO2/Passkey MFA + Compliant Managed Device',
+              isCorrect: true,
+              feedback: 'Correct! Zero Trust verifies both cryptographic user identity and healthy device posture on every login.',
+            },
+            {
+              id: 'opt-zt-3',
+              label: 'Disable MFA on VPN connections so executives sign in faster',
+              isCorrect: false,
+              feedback: 'Critical risk: single-factor VPN authentication invites credential stuffing.',
+            },
+          ],
+        },
       },
       {
         id: 'cfg-03-kms',
@@ -721,6 +778,24 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Purdue Model violation lets IT-side malware directly manipulate physical industrial actuators.',
         iocId: 'ioc-04-vlan',
+        challenge: {
+          type: 'choice',
+          prompt: 'Select the Purdue Model OT network architecture fix to protect pump PLCs:',
+          options: [
+            {
+              id: 'opt-ot-1',
+              label: 'Allow Corp-IT laptops direct Modbus/502 access to OT-SCADA for convenience',
+              isCorrect: false,
+              feedback: 'Violates Purdue Model segmentation: any IT phishing or botnet can reach physical PLCs.',
+            },
+            {
+              id: 'opt-ot-2',
+              label: 'Block direct IT->Modbus/502 routing, enforce an Industrial DMZ jump host, & rotate default PLC passwords',
+              isCorrect: true,
+              feedback: 'Correct! Separating IT and OT zones through a monitored Industrial DMZ protects physical safety.',
+            },
+          ],
+        },
       },
       {
         id: 'cfg-04-fw',
@@ -938,6 +1013,24 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Audit-only ASR rules logged the attack instead of blocking shadow copy deletion.',
         iocId: 'ioc-05-asr',
+        challenge: {
+          type: 'choice',
+          prompt: 'How should Attack Surface Reduction (ASR) rules be configured to stop pre-ransomware vssadmin & Office macro abuse?',
+          options: [
+            {
+              id: 'opt-asr-1',
+              label: 'Keep Audit Mode on permanently so alerts appear in SIEM without blocking',
+              isCorrect: false,
+              feedback: 'Too passive: ransomware encrypts files in seconds before manual triage finishes.',
+            },
+            {
+              id: 'opt-asr-2',
+              label: 'Enforce ASR Block Mode for vssadmin shadow deletion and unsigned AppData scripts',
+              isCorrect: true,
+              feedback: 'Correct! Enforcing Block Mode stops ransomware precursors at execution time.',
+            },
+          ],
+        },
       },
     ],
     threatIntel: [
@@ -1167,6 +1260,24 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Illicit OAuth consent grants attackers persistent API access to OneDrive/SharePoint even after password resets.',
         iocId: 'ioc-06-oauth',
+        challenge: {
+          type: 'choice',
+          prompt: 'How do you eliminate Illicit OAuth Consent Phishing across the tenant?',
+          options: [
+            {
+              id: 'opt-oa-1',
+              label: 'Only reset user passwords when vishing is reported',
+              isCorrect: false,
+              feedback: 'Incomplete: OAuth refresh tokens stay valid even after a password reset!',
+            },
+            {
+              id: 'opt-oa-2',
+              label: 'Revoke CloudSync Pro grant & enforce Admin Consent Workflow for all third-party OAuth apps',
+              isCorrect: true,
+              feedback: 'Correct! Requiring security admin approval prevents social-engineered API token grants.',
+            },
+          ],
+        },
       },
     ],
     threatIntel: [
@@ -1358,6 +1469,20 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Unthrottled edge connections allow volumetric L7 DDoS exhaustion.',
         iocId: 'ioc-07-ddos',
+        challenge: {
+          type: 'slider',
+          prompt: 'Tune the Edge WAF HTTP/2 Rate-Limit threshold: normal peak user traffic is 1,200 req/sec, while the DDoS flood is 420,000 req/sec. Set a safe rate limit between 1,500 and 5,000 req/sec:',
+          unit: 'req/sec',
+          min: 500,
+          max: 50000,
+          step: 500,
+          initialValue: 40000,
+          safeMin: 1500,
+          safeMax: 5000,
+          tooLowFeedback: 'Too strict (<1,500 req/sec): you will throttle legitimate peak customer API traffic!',
+          tooHighFeedback: 'Too permissive (>5,000 req/sec): HTTP/2 Rapid Reset flood will still overwhelm origin servers.',
+          safeFeedback: 'Optimal threshold! Legitimate 1,200 req/sec traffic flows smoothly while the 420k/s DDoS flood is scrubbed at the edge.',
+        },
       },
       {
         id: 'cfg-07-sbom',
@@ -1574,6 +1699,15 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Virtual patching neutralizes zero-day exploitation while waiting for vendor firmware.',
         iocId: 'ioc-08-vpatch',
+        challenge: {
+          type: 'simulator',
+          prompt: 'Test the active Zero-Day exploit path against your Edge Gateway before and after deploying a WAF Virtual Patch:',
+          testPayloadLabel: 'Zero-Day HTTP Request',
+          testPayloadValue: 'POST /remote/portal/upload/../../etc/shadow HTTP/1.1',
+          vulnerableOutput: 'GATEWAY RESPONSE: HTTP 200 OK -> Path traversal accepted; pre-auth RCE payload executed on edge-gw-01!',
+          hardenedOutput: 'WAF VIRTUAL PATCH: HTTP 403 Forbidden -> Traversal signature blocked at edge prior to reaching vulnerable appliance.',
+          conceptTakeaway: 'Virtual patching at the WAF layer protects unpatched zero-day systems immediately while waiting for the vendor firmware update.',
+        },
       },
       {
         id: 'cfg-08-dlp',
@@ -1804,6 +1938,24 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Manual triage is too slow against automated Rubeus + BloodHound lateral sweeps.',
         iocId: 'ioc-09-soar',
+        challenge: {
+          type: 'choice',
+          prompt: 'Select the accurate SIEM + SOAR detection rule to catch and contain Kerberoasting automatically:',
+          options: [
+            {
+              id: 'opt-soar-1',
+              label: 'Alert on all EventID 4769 AES-256 logins regardless of frequency',
+              isCorrect: false,
+              feedback: 'Too noisy: normal domain traffic uses AES-256 Event 4769 constantly.',
+            },
+            {
+              id: 'opt-soar-2',
+              label: 'Trigger SOAR Auto-Isolate + Session Suspend when EventID == 4769 AND Encryption == 0x17 (RC4) spikes >5 in 60s',
+              isCorrect: true,
+              feedback: 'Correct! High-frequency RC4 0x17 TGS requests are a high-fidelity Kerberoasting signature.',
+            },
+          ],
+        },
       },
     ],
     threatIntel: [
@@ -1996,6 +2148,24 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Major audit non-conformity; exposes recovery archives to regulatory fines (GDPR/HIPAA).',
         iocId: 'ioc-10-crypto',
+        challenge: {
+          type: 'choice',
+          prompt: 'Which remediation satisfies ISO/IEC 27001 Annex A.8.24 (Use of Cryptography) for disaster recovery backups?',
+          options: [
+            {
+              id: 'opt-iso-1',
+              label: 'Base64-encode backup filenames and store in a hidden folder',
+              isCorrect: false,
+              feedback: 'Encoding is not encryption and fails every cryptographic audit control.',
+            },
+            {
+              id: 'opt-iso-2',
+              label: 'Enforce FIPS 140-3 AES-256 backup encryption with automated 90-day KMS key rotation & audit logging',
+              isCorrect: true,
+              feedback: 'Correct! Strong encryption with documented KMS key rotation satisfies ISO A.8.24.',
+            },
+          ],
+        },
       },
       {
         id: 'cfg-10-nist-sc',
@@ -2220,6 +2390,15 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Sensitive M&A financials and proprietary source code uploaded to consumer AI endpoints may train external models.',
         iocId: 'ioc-11-shadowai',
+        challenge: {
+          type: 'simulator',
+          prompt: 'Simulate an employee pasting confidential M&A deal financials into an AI prompt—compare Shadow AI egress vs. your Zero-Retention AI DLP Gateway:',
+          testPayloadLabel: 'Employee Prompt Input',
+          testPayloadValue: 'Summarize Project Orion M&A valuation ($420M) for CFO Marcus Chen, SSN 123-45-6789, API key sk-prod-99812.',
+          vulnerableOutput: 'UNPROTECTED SHADOW AI EGRESS -> Raw M&A valuation, SSN, and API key transmitted to shadow-llm-free.io training logs!',
+          hardenedOutput: 'ENTERPRISE AI DLP GATEWAY -> Blocked shadow-llm-free.io; scrubbed to: "Summarize [PROJECT_REDACTED] valuation ([AMOUNT]) for [PERSON], [SSN_MASKED], [SECRET_BLOCKED]" via Zero-Retention LLM.',
+          conceptTakeaway: 'Blocking unapproved Shadow AI portals while offering a DLP-redacted Enterprise AI Gateway prevents IP leakage without blocking productivity.',
+        },
       },
       {
         id: 'cfg-11-pqc',
@@ -2230,6 +2409,24 @@ export const SCENARIOS: Scenario[] = [
         isMisconfigured: true,
         riskNote: 'Adversaries recording encrypted traffic today can decrypt long-lived secrets once fault-tolerant quantum computers mature.',
         iocId: 'ioc-11-pqc',
+        challenge: {
+          type: 'choice',
+          prompt: 'Which TLS key-exchange upgrade defends 10-year sensitive traffic against "Harvest Now, Decrypt Later" quantum attacks?',
+          options: [
+            {
+              id: 'opt-pqc-1',
+              label: 'Keep RSA-2048 because quantum computers are not mainstream yet',
+              isCorrect: false,
+              feedback: 'Risky for 10-year data: traffic harvested today can be decrypted retroactively in the future.',
+            },
+            {
+              id: 'opt-pqc-2',
+              label: 'Deploy NIST FIPS 203 Hybrid Post-Quantum Key Encapsulation (X25519 + ML-KEM-768 / Kyber)',
+              isCorrect: true,
+              feedback: 'Correct! Hybrid PQC preserves classical security while adding quantum-resistant lattice protection.',
+            },
+          ],
+        },
       },
       {
         id: 'cfg-11-deepfake',
