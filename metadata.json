@@ -1,0 +1,6 @@
+{
+  "name": "Vanguard SOC",
+  "description": "Hands-on SOC analyst career simulator with step-by-step phishing, endpoint forensics, threat hunting, and incident command investigations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
