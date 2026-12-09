@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "vite build --legacy-peer-deps",
     "preinstall": "npm config set legacy-peer-deps true"
   },
   "dependencies": {
